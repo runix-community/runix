@@ -21,6 +21,8 @@ writeShellApplication {
       --flake PATH[#HOST]  Flake to build from. Without #HOST, builds its iso
                            package; with #HOST, builds that runixConfigurations
                            host, which must set runix.iso.enable = true
+      --image NAME         Which image from the flake's isos.nix (default: live),
+                           built as its iso-NAME package
       --output PATH        Where to write the ISO (default: current directory)
       -h, --help           Show this help
 
@@ -41,6 +43,7 @@ writeShellApplication {
       flake=github:runix-community/runix
     fi
     output=.
+    image=live
     declare -a nix_args=()
 
     while [ "$#" -gt 0 ]; do
@@ -56,6 +59,15 @@ writeShellApplication {
           ;;
         --flake=*)
           flake="''${1#--flake=}"
+          shift
+          ;;
+        --image)
+          [ "$#" -ge 2 ] || die "--image requires a name"
+          image="$2"
+          shift 2
+          ;;
+        --image=*)
+          image="''${1#--image=}"
           shift
           ;;
         --output)
@@ -83,7 +95,7 @@ writeShellApplication {
         [ -n "$host" ] || die "empty host in --flake"
         installable="$flake#runixConfigurations.$host.config.runix.build.iso"
         ;;
-      *) installable="$flake#iso" ;;
+      *) installable="$flake#iso-$image" ;;
     esac
 
     echo "runixisogen: building $installable"

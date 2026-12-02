@@ -8,11 +8,11 @@
         "vw": "vw"
       },
       "locked": {
-        "lastModified": 1796220996,
-        "narHash": "sha256-w5j09UrpOUxaR27B+sdjt5Cg5OC/EjX2tp/x5rze57Q=",
+        "lastModified": 1796229759,
+        "narHash": "sha256-sF0UYMd0+qwbOLRa9BbFBzCDFcGTPYu4DNdubh2N49w=",
         "owner": "binarylinuxx",
         "repo": "dots",
-        "rev": "5fc9ac05cea802296e3ef4363eed323e2af9c1d8",
+        "rev": "734bf5072106ce8588a58fb923bb29cea1fe3f69",
         "type": "github"
       },
       "original": {
@@ -143,11 +143,11 @@
     "zwwm": {
       "flake": false,
       "locked": {
-        "lastModified": 1796151599,
-        "narHash": "sha256-EcwWr7yU1I0ualTVfBY8d51jmqc5V9gr7EGQNNyJwCs=",
+        "lastModified": 1794848791,
+        "narHash": "sha256-j6dEru1N432YSL5cmd9fwo44kHBYikF0I5Yi+trvIIg=",
         "owner": "zwwmWM",
         "repo": "zwwm",
-        "rev": "1ae8e71bb5ed9c19c4a853796919c11976549dd5",
+        "rev": "03cab468b4197be7b41fcdbe56089001d2357faa",
         "type": "github"
       },
       "original": {

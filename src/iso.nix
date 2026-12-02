@@ -7,7 +7,19 @@
 let
   cfg = config.runix;
   iso = cfg.iso;
-  fileName = "runix-live-${pkgs.stdenv.hostPlatform.system}.iso";
+  # runix.iso.fileName with its fields filled in.
+  fileName =
+    builtins.replaceStrings
+      [ "{name}" "{date}" "{time}" "{rev}" "{version}" "{system}" ]
+      [
+        iso.name
+        iso.build.date
+        iso.build.time
+        iso.build.rev
+        iso.build.version
+        pkgs.stdenv.hostPlatform.system
+      ]
+      iso.fileName;
 
   storageModules = [
     "ahci"
@@ -136,13 +148,24 @@ let
     ${bootEntry "Runix Installer" [ ]}
     ${bootEntry "Runix Installer (safe graphics)" [ "nomodeset" ]}
     ${bootEntry "Runix Installer (copy to RAM, remove the USB after boot)" [ "runix.toram" ]}
+    ${lib.optionalString iso.desktop (
+      bootEntry "Runix Installer (console only, no desktop)" [ "runix.console" ]
+    )}
   '';
 
   # x86_64 boots from BIOS and UEFI; aarch64 from UEFI only.
   bios = pkgs.stdenv.hostPlatform.isx86_64;
   efiFile = if pkgs.stdenv.hostPlatform.isAarch64 then "BOOTAA64.EFI" else "BOOTX64.EFI";
   biosBoot = lib.optionalString bios "-b boot/limine/limine-bios-cd.bin -no-emul-boot -boot-load-size 4 -boot-info-table";
-  limineFiles = lib.optionals bios [ "limine-bios.sys" "limine-bios-cd.bin" ] ++ [ "limine-uefi-cd.bin" efiFile ];
+  limineFiles =
+    lib.optionals bios [
+      "limine-bios.sys"
+      "limine-bios-cd.bin"
+    ]
+    ++ [
+      "limine-uefi-cd.bin"
+      efiFile
+    ];
 
   image =
     pkgs.runCommand fileName
@@ -156,7 +179,9 @@ let
         limine_files=${iso.liminePackage}/share/limine
         for file in ${lib.concatStringsSep " " limineFiles}; do
           if [ ! -e "$limine_files/$file" ]; then
-            echo "runix.iso.liminePackage has no $file; it must be built with ${if bios then "BIOS, CD, and UEFI" else "CD and UEFI"} support" >&2
+            echo "runix.iso.liminePackage has no $file; it must be built with ${
+              if bios then "BIOS, CD, and UEFI" else "CD and UEFI"
+            } support" >&2
             exit 1
           fi
         done
@@ -168,7 +193,11 @@ let
         { cat $theme/theme.conf
           echo 'wallpaper: boot():/boot/limine/background.png'
           cat ${limineConfig}; } > iso_root/boot/limine/limine.conf
-        cp ${lib.concatMapStringsSep " " (file: "\"$limine_files\"/${file}") (lib.filter (file: file != efiFile) limineFiles)} iso_root/boot/limine/
+        cp ${
+          lib.concatMapStringsSep " " (file: "\"$limine_files\"/${file}") (
+            lib.filter (file: file != efiFile) limineFiles
+          )
+        } iso_root/boot/limine/
         cp "$limine_files"/${efiFile} iso_root/EFI/BOOT/
         cp ${store} iso_root/runix/nix-store.squashfs
 
@@ -184,6 +213,46 @@ in
 {
   options.runix.iso = {
     enable = lib.mkEnableOption "the bootable live installer image";
+    desktop = lib.mkEnableOption ''
+      a boot entry without the desktop (runix.console), for desktop live
+      images such as profiles/live-desktop.nix'';
+    name = lib.mkOption {
+      type = lib.types.strMatching "[A-Za-z0-9._-]+";
+      default = "live";
+      description = "The image's name, as {name} in fileName.";
+    };
+    fileName = lib.mkOption {
+      type = lib.types.str;
+      default = "runix-{name}-{system}.iso";
+      example = "runix-{name}-{version}-{date}-{system}.iso";
+      description = ''
+        The ISO's file name. Fields: {name}, {system}, and from `build`:
+        {version}, {date} (YYYYMMDD), {time} (HHMM) and {rev}. The date and
+        time are the commit's, so a build stays reproducible.
+      '';
+    };
+    build = {
+      version = lib.mkOption {
+        type = lib.types.str;
+        default = "unstable";
+        description = "Release version, as {version}.";
+      };
+      date = lib.mkOption {
+        type = lib.types.str;
+        default = "unknown";
+        description = "Commit date, YYYYMMDD, as {date}. The flake sets it.";
+      };
+      time = lib.mkOption {
+        type = lib.types.str;
+        default = "0000";
+        description = "Commit time, HHMM UTC, as {time}. The flake sets it.";
+      };
+      rev = lib.mkOption {
+        type = lib.types.str;
+        default = "unknown";
+        description = "Short commit hash, as {rev}; \"dirty\" for uncommitted changes.";
+      };
+    };
     volumeId = lib.mkOption {
       type = lib.types.strMatching "[A-Z0-9_]{1,16}";
       default = "RUNIX_LIVE";

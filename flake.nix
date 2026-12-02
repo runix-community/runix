@@ -13,7 +13,12 @@
   };
 
   outputs =
-    { self, nixpkgs, runixpkgs, blxshell }:
+    {
+      self,
+      nixpkgs,
+      runixpkgs,
+      blxshell,
+    }:
     let
       systems = [
         "aarch64-linux"
@@ -34,19 +39,25 @@
       packages = forAllSystems (
         system:
         let
-           pkgs = mkPkgs system;
-           desktopPackages = import ./pkgs/desktop.nix { inherit pkgs; };
-           fetchPackages = import ./pkgs/fetch.nix { inherit pkgs; };
-           runit = pkgs.callPackage ./pkgs/runit { };
+          pkgs = mkPkgs system;
+          desktopPackages = import ./pkgs/desktop.nix { inherit pkgs; };
+          fetchPackages = import ./pkgs/fetch.nix { inherit pkgs; };
+          runit = pkgs.callPackage ./pkgs/runit { };
           runix = pkgs.callPackage ./pkgs/runix { };
           runix-install = pkgs.callPackage ./pkgs/runix-install { };
           runix-installer = pkgs.callPackage ./pkgs/runix-installer { inherit runix-install; };
           runixisogen = pkgs.callPackage ./pkgs/runixisogen { };
           runix-boot-theme = pkgs.callPackage ./pkgs/runix-boot-theme { };
-           bspwm = pkgs.bspwm;
-           inherit (fetchPackages) fastfetch fastfetch-unwrapped pfetch;
-           inherit (desktopPackages) hyprland labwc niri;
-           inherit (pkgs) zwwm shojiwm driftwm vw vw-static;
+          bspwm = pkgs.bspwm;
+          inherit (fetchPackages) fastfetch fastfetch-unwrapped pfetch;
+          inherit (desktopPackages) hyprland labwc niri;
+          inherit (pkgs)
+            zwwm
+            shojiwm
+            driftwm
+            vw
+            vw-static
+            ;
           qtile = pkgs.python3Packages.qtile;
           sxhkd = pkgs.sxhkd;
           consoleSource = pkgs.writeText "runix-console.c" ''
@@ -125,41 +136,69 @@
               ];
             }).config.runix.build.system;
           profiles = import ./profiles { };
-          live = self.lib.runixSystem {
-            inherit system;
-            modules = [ { runix.iso.enable = true; } ];
-          };
+          # Every image isos.nix describes, named from this commit.
+          isos = import ./isos.nix { inherit blxshell; };
+          stamp = self.lastModifiedDate or "19700101000000";
+          isoImage =
+            name: image:
+            (self.lib.runixSystem {
+              inherit system;
+              modules = image.modules ++ [
+                {
+                  # An image's own fileName wins over the shared one.
+                  runix.iso = {
+                    fileName = isos.fileName;
+                  }
+                  // (image.iso or { })
+                  // {
+                    enable = true;
+                    inherit name;
+                    build = {
+                      inherit (isos) version;
+                      date = builtins.substring 0 8 stamp;
+                      time = builtins.substring 8 4 stamp;
+                      rev = self.shortRev or "dirty";
+                    };
+                  };
+                }
+              ];
+            }).config.runix.build.iso;
         in
         {
           default = runit;
           inherit
-             bspwm
-             driftwm
-             fastfetch
-             fastfetch-unwrapped
-             hyprland
+            bspwm
+            driftwm
+            fastfetch
+            fastfetch-unwrapped
+            hyprland
             labwc
-             niri
-             pfetch
-             qtile
+            niri
+            pfetch
+            qtile
             runit
             runix
             runix-install
             runix-installer
             runixisogen
             runix-boot-theme
-             sxhkd
-             shojiwm
-             vw
-             vw-static
-             zwwm
+            sxhkd
+            shojiwm
+            vw
+            vw-static
+            zwwm
             ;
         }
         // {
           inherit (vm.config.runix.build) vm;
-          inherit (live.config.runix.build) iso;
+          iso = isoImage "live" isos.images.live;
         }
-        // nixpkgs.lib.mapAttrs' (name: desktop: nixpkgs.lib.nameValuePair "profile-${name}" (profile desktop)) profiles
+        // nixpkgs.lib.mapAttrs' (
+          name: image: nixpkgs.lib.nameValuePair "iso-${name}" (isoImage name image)
+        ) isos.images
+        // nixpkgs.lib.mapAttrs' (
+          name: desktop: nixpkgs.lib.nameValuePair "profile-${name}" (profile desktop)
+        ) profiles
       );
 
       checks = forAllSystems (
@@ -186,7 +225,10 @@
                 session = true;
               })
               {
-                fileSystems."/" = { device = "/dev/vda"; fsType = "ext4"; };
+                fileSystems."/" = {
+                  device = "/dev/vda";
+                  fsType = "ext4";
+                };
                 programs.hello.enable = true;
                 programs.sway.enable = true;
                 programs.hyprland.enable = false;
@@ -256,15 +298,13 @@
             assert builtins.elem built.programs.hello.package built.runix.packages;
             assert built.runix.environmentVariables.RUNIX_TEST_HELLO == "${built.programs.hello.package}";
             pkgs.writeText "runix-custom-program-test" "ok";
-          flake-service =
-            pkgs.runCommand "runix-flake-service-test" { }
-              ''
-                tree=${flakeServiceSystem.config.runix.build.serviceTree}
-                test -x "$tree/hello/run"
-                body=$(grep -o '/nix/store/[^ ]*-runix-service-hello-body' "$tree/hello/run")
-                grep -q "flake check" "$body"
-                touch "$out"
-              '';
+          flake-service = pkgs.runCommand "runix-flake-service-test" { } ''
+            tree=${flakeServiceSystem.config.runix.build.serviceTree}
+            test -x "$tree/hello/run"
+            body=$(grep -o '/nix/store/[^ ]*-runix-service-hello-body' "$tree/hello/run")
+            grep -q "flake check" "$body"
+            touch "$out"
+          '';
           activation =
             pkgs.runCommand "runix-activation-test"
               {
@@ -345,7 +385,10 @@
         }:
         let
           evaluated = nixpkgs.lib.evalModules {
-            specialArgs = { inherit pkgs runixpkgs; } // specialArgs;
+            specialArgs = {
+              inherit pkgs runixpkgs;
+            }
+            // specialArgs;
             modules = [ ./src ] ++ modules;
           };
           failures = builtins.filter (item: !item.assertion) evaluated.config.assertions;
