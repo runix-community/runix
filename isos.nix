@@ -15,6 +15,14 @@
       modules = [ ];
     };
 
+    # The console installer and nothing more: firmware only for network
+    # cards and AMD and Intel graphics, so the smallest image. Machines whose
+    # Wi-Fi it misses can install over a cable or use `live`.
+    minimal = {
+      modules = [ ];
+      iso.firmware = "installer";
+    };
+
     # blxshell on zwwm, signed in at boot, with the installer one click away.
     desktop = {
       modules = [
