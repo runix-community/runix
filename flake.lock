@@ -8,11 +8,11 @@
         "vw": "vw"
       },
       "locked": {
-        "lastModified": 1796230385,
-        "narHash": "sha256-I8WQ8rFrjqIE+/A6rHla8DhSZR7ReYx3tummdtFa64U=",
+        "lastModified": 1796235559,
+        "narHash": "sha256-LWdJia6EHlSQLQ/RTaROBG2iaIERbXtP7NvR+7unYZI=",
         "owner": "binarylinuxx",
         "repo": "dots",
-        "rev": "66f29d095da35eebff9f42fa8574f54f020109c1",
+        "rev": "51810fd56f2096adb7d726e0145ad51fca9f488f",
         "type": "github"
       },
       "original": {
@@ -72,11 +72,11 @@
         "zwwm": "zwwm_2"
       },
       "locked": {
-        "lastModified": 1795212726,
-        "narHash": "sha256-lVWkJtzFeS6CWgBAT1TjC9eOjegRsEBmhtTMPC4nlV4=",
+        "lastModified": 1796235574,
+        "narHash": "sha256-iIoKO01KrDVatgKn9RTgnSfn7m7afTDZ0mbzuHsUpk4=",
         "owner": "runix-community",
         "repo": "runixpkgs",
-        "rev": "8ce2266ab1eaf1aeca984a74318ca4e24a70e3d3",
+        "rev": "bf93d203175fedb43baec83d963293149c5918fa",
         "type": "github"
       },
       "original": {
@@ -111,11 +111,11 @@
         "zwwm": "zwwm"
       },
       "locked": {
-        "lastModified": 1796230364,
-        "narHash": "sha256-HWSJl3qnauVqWt7B0+e71ymDnb1CdEcHo5FxVxDofPE=",
+        "lastModified": 1796235543,
+        "narHash": "sha256-kiFeBW0Bsx8OuFFJqT2RZb5kVJTxRgsVo7NAiHmY+ww=",
         "owner": "binarylinuxx",
         "repo": "vw",
-        "rev": "806403adb6238169d7eac0bd203f2005dafea676",
+        "rev": "0c3d2616dbeb77444c0722da6da5aefca1d541d2",
         "type": "github"
       },
       "original": {
@@ -127,11 +127,11 @@
     "vw_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1796230364,
-        "narHash": "sha256-HWSJl3qnauVqWt7B0+e71ymDnb1CdEcHo5FxVxDofPE=",
+        "lastModified": 1796235543,
+        "narHash": "sha256-kiFeBW0Bsx8OuFFJqT2RZb5kVJTxRgsVo7NAiHmY+ww=",
         "owner": "binarylinuxx",
         "repo": "vw",
-        "rev": "806403adb6238169d7eac0bd203f2005dafea676",
+        "rev": "0c3d2616dbeb77444c0722da6da5aefca1d541d2",
         "type": "github"
       },
       "original": {
