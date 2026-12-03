@@ -112,6 +112,18 @@ in
         ++ lib.optional cfg.enable "udev-trigger";
     }
     (lib.mkIf cfg.enable {
+      # The groups eudev's own rules give devices to; mdevd.nix has the rest
+      # (audio, disk, input, render, tty, video).
+      runix.groups = {
+        lp.gid = lib.mkDefault 7;
+        kmem.gid = lib.mkDefault 15;
+        dialout.gid = lib.mkDefault 20;
+        cdrom.gid = lib.mkDefault 24;
+        tape.gid = lib.mkDefault 25;
+        kvm.gid = lib.mkDefault 36;
+        clock.gid = lib.mkDefault 305;
+        sgx.gid = lib.mkDefault 306;
+      };
       runix.packages = [ cfg.package ];
       runix.preparationScripts = [
         ''
