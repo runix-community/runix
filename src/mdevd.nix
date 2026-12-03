@@ -64,7 +64,8 @@ in
   options.services.mdevd = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = config.runix.deviceManager == "mdevd";
+      defaultText = lib.literalExpression ''config.runix.deviceManager == "mdevd"'';
       description = "Whether to run mdevd for device event management.";
     };
     package = lib.mkOption {

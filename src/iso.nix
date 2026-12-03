@@ -505,16 +505,16 @@ in
     runix.services = {
       # wpa-supplicant never becomes ready without a wireless card, and wired
       # machines still need DHCP.
-      dhcpcd.after = lib.mkForce [ "mdevd-coldplug" ];
+      dhcpcd.after = lib.mkForce config.runix.build.deviceServices;
       installer = {
         command = agetty session "tty1 linux";
         log = false;
-        after = [ "mdevd-coldplug" ];
+        after = config.runix.build.deviceServices;
       };
       live-shell = {
         command = agetty shell "tty2 linux";
         log = false;
-        after = [ "mdevd-coldplug" ];
+        after = config.runix.build.deviceServices;
       };
       # Headless machines get the installer too; most PCs have no ttyS0 to open.
       installer-serial = {
@@ -525,7 +525,7 @@ in
           exec ${agetty session "-L 115200 ttyS0 vt100"}
         '';
         log = false;
-        after = [ "mdevd-coldplug" ];
+        after = config.runix.build.deviceServices;
       };
     };
 

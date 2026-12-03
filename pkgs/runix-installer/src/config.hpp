@@ -37,9 +37,18 @@ const char* group(Desktop desktop);
 bool with_blxshell(Desktop desktop);
 inline constexpr const char* blxshell_input = "github:binarylinuxx/dots";
 
-enum class Network { Wifi, Dhcpcd };
-inline constexpr std::array<Network, 2> networks{Network::Wifi, Network::Dhcpcd};
+enum class Network { Wifi, Dhcpcd, NetworkManager };
+inline constexpr std::array<Network, 3> networks{Network::Wifi, Network::Dhcpcd, Network::NetworkManager};
 const char* name(Network network);
+
+/// What handles device events: mdevd is small, udevd (eudev) is for programs
+/// that need real udev, such as NetworkManager.
+enum class DeviceManager { Mdevd, Udevd };
+inline constexpr std::array<DeviceManager, 2> device_managers{DeviceManager::Mdevd, DeviceManager::Udevd};
+const char* name(DeviceManager manager);
+const char* description(DeviceManager manager);
+/// udevd for NetworkManager, which refuses to work without udev; else mdevd.
+DeviceManager suggested_device_manager(Network network);
 
 enum class BootMode { Bios, Efi };
 const char* name(BootMode mode);
@@ -83,6 +92,7 @@ struct Settings {
     std::string timezone;
     Desktop desktop = Desktop::None;
     Network network = Network::Wifi;
+    DeviceManager device_manager = DeviceManager::Mdevd;
     std::string root_uuid;
     Filesystem root_fs = Filesystem::Ext4;
     std::string boot_uuid;
@@ -118,6 +128,7 @@ struct Settings {
 const char* id(Filesystem filesystem);
 const char* id(Desktop desktop);
 const char* id(Network network);
+const char* id(DeviceManager manager);
 const char* id(BootLoader loader);
 const char* id(Kernel kernel);
 

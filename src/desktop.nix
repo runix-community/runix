@@ -173,8 +173,8 @@ in
         message = "runix.desktop requires runix.systemServices.dbus";
       }
       {
-        assertion = config.services.mdevd.enable;
-        message = "runix.desktop requires services.mdevd";
+        assertion = config.runix.build.deviceServices != [ ];
+        message = "runix.desktop requires a device manager (runix.deviceManager)";
       }
       {
         assertion = config.runix.systemServices.polkit.enable;
@@ -204,7 +204,6 @@ in
     };
     programs.hyprland.enable = lib.mkDefault true;
     services = {
-      mdevd.enable = lib.mkDefault true;
       pipewire = {
         enable = lib.mkDefault true;
         pulse.enable = lib.mkDefault true;
@@ -289,8 +288,7 @@ in
           "elogind"
           "polkit"
           "seatd"
-          "mdevd-coldplug"
-        ];
+        ] ++ config.runix.build.deviceServices;
       };
     };
   };

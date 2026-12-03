@@ -91,7 +91,16 @@ const char* id(Desktop desktop) {
     return "";
 }
 
-const char* id(Network network) { return network == Network::Wifi ? "wifi" : "wired"; }
+const char* id(Network network) {
+    switch (network) {
+        case Network::Wifi: return "wifi";
+        case Network::Dhcpcd: return "wired";
+        case Network::NetworkManager: return "networkmanager";
+    }
+    return "";
+}
+
+const char* id(DeviceManager manager) { return manager == DeviceManager::Udevd ? "udevd" : "mdevd"; }
 
 const char* id(BootLoader loader) { return loader == BootLoader::Grub ? "grub" : "limine"; }
 
@@ -149,8 +158,20 @@ const char* name(Network network) {
     switch (network) {
         case Network::Wifi: return N_("Wi-Fi with runix-network");
         case Network::Dhcpcd: return N_("Wired with dhcpcd");
+        case Network::NetworkManager: return N_("NetworkManager (nmcli, nmtui, desktop applets)");
     }
     return "";
+}
+
+const char* name(DeviceManager manager) { return manager == DeviceManager::Udevd ? "udevd" : "mdevd"; }
+
+const char* description(DeviceManager manager) {
+    return manager == DeviceManager::Udevd ? N_("eudev, for programs that need real udev, like NetworkManager")
+                                           : N_("small and quick, enough for most systems");
+}
+
+DeviceManager suggested_device_manager(Network network) {
+    return network == Network::NetworkManager ? DeviceManager::Udevd : DeviceManager::Mdevd;
 }
 
 const char* name(BootMode mode) {
@@ -470,9 +491,19 @@ std::string hardware(const Settings& settings) {
 }
 
 std::string configuration(const Settings& settings) {
-    std::string network = settings.network == Network::Wifi
-                               ? "  runix.systemServices.wifi.enable = true;\n"
-                               : "  runix.systemServices.dhcpcd.enable = true;\n";
+    std::string network;
+    switch (settings.network) {
+        case Network::Wifi: network = "  runix.systemServices.wifi.enable = true;\n"; break;
+        case Network::Dhcpcd: network = "  runix.systemServices.dhcpcd.enable = true;\n"; break;
+        case Network::NetworkManager:
+            network = "  # NetworkManager: nmcli, nmtui, or the desktop's network applet.\n"
+                      "  runix.systemServices.dbus.enable = true;\n"
+                      "  runix.systemServices.networkManager.enable = true;\n";
+            break;
+    }
+    network += std::string("  # What handles devices: \"mdevd\" (small) or \"udevd\" (eudev, for\n"
+                           "  # programs that need udev, like NetworkManager).\n"
+                           "  runix.deviceManager = \"") + id(settings.device_manager) + "\";\n";
     std::string desktop;
     if (settings.desktop == Desktop::Server) {
         bool key = !settings.ssh_key.empty();

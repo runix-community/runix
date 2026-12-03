@@ -82,8 +82,8 @@ in
         message = "runix.systemServices.elogind requires runix.systemServices.dbus";
       }
       {
-        assertion = config.services.mdevd.enable;
-        message = "runix.systemServices.elogind requires services.mdevd";
+        assertion = config.runix.build.deviceServices != [ ];
+        message = "runix.systemServices.elogind requires a device manager (runix.deviceManager)";
       }
     ];
     runix.packages = [ package ];
@@ -118,8 +118,7 @@ in
       };
       after = [
         "dbus"
-        "mdevd-coldplug"
-      ];
+      ] ++ config.runix.build.deviceServices;
       check = ''
         ${pkgs.dbus}/bin/dbus-send --system --type=method_call --print-reply \
           --dest=org.freedesktop.login1 /org/freedesktop/login1 \

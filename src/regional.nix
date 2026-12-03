@@ -43,8 +43,8 @@ let
       echo "runix: console font not found: $font" >&2
       exit 0
     fi
-    # From mdevd: give the console a moment to move to the new framebuffer.
-    [ -z "''${MDEV:-}" ] || ${pkgs.coreutils}/bin/sleep 1
+    # From mdevd or udevd: give the console a moment to move to the new framebuffer.
+    [ -z "''${MDEV:-}''${DEVPATH:-}" ] || ${pkgs.coreutils}/bin/sleep 1
     for tty in /dev/tty[1-6]; do
       [ -c "$tty" ] || continue
       ${pkgs.kbd}/bin/setfont -C "$tty" "$font" 2>/dev/null || true
@@ -210,6 +210,9 @@ in
     # the font set during activation stays.
     services.mdevd.rules = lib.mkIf (config.console.font != null) ''
       -SUBSYSTEM=graphics;fb[0-9]+ 0:0 660 @${consoleFontScript}
+    '';
+    services.udevd.extraRules = lib.mkIf (config.console.font != null) ''
+      ACTION=="add", SUBSYSTEM=="graphics", KERNEL=="fb[0-9]*", RUN+="${consoleFontScript}"
     '';
     runix.kernel.parameters =
       lib.optional (config.console.font != null) "fbcon=nodefer"

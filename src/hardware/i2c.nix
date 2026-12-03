@@ -30,5 +30,8 @@ in
     services.mdevd.rules = ''
       i2c-[0-9]+ 0:${toString config.runix.build.normalizedGroups.${cfg.group}.gid} 660
     '';
+    services.udevd.extraRules = ''
+      KERNEL=="i2c-[0-9]*", GROUP="${cfg.group}", MODE="0660"
+    '';
   };
 }

@@ -232,7 +232,7 @@ in
             lib.optionalString (cfg.networks != { }) " -I ${declarativeConfig}"
           }
         '';
-        after = [ "mdevd-coldplug" ];
+        after = config.runix.build.deviceServices;
         check = ''
           ${interfaceScript}
           [ "$(${pkgs.wpa_supplicant}/bin/wpa_cli -p ${controlDirectory} -i "$interface" ping)" = PONG ]

@@ -71,6 +71,7 @@ struct Plan {
     std::string timezone;
     config::Desktop desktop = config::Desktop::None;
     config::Network network = config::Network::Wifi;
+    config::DeviceManager device_manager = config::DeviceManager::Mdevd;
     config::Filesystem root_fs = config::Filesystem::Ext4;
     config::BootMode boot_mode = config::BootMode::Efi;
     config::BootLoader loader = config::BootLoader::Limine;

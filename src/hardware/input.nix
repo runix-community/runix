@@ -35,5 +35,8 @@ in
     services.mdevd.rules = ''
       SUBSYSTEM=input;.* 0:${toString config.runix.build.normalizedGroups.${cfg.group}.gid} 660
     '';
+    services.udevd.extraRules = ''
+      SUBSYSTEM=="input", GROUP="${cfg.group}", MODE="0660"
+    '';
   };
 }

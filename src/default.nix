@@ -14,6 +14,7 @@
     ./programs
     ./hardware
     ./mdevd.nix
+    ./udevd.nix
     ./regional.nix
     ./shells.nix
     ./session-services.nix

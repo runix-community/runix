@@ -24,5 +24,8 @@ in
     services.mdevd.rules = ''
       uinput 0:${toString config.runix.build.normalizedGroups.${cfg.group}.gid} 660
     '';
+    services.udevd.extraRules = ''
+      KERNEL=="uinput", GROUP="${cfg.group}", MODE="0660"
+    '';
   };
 }

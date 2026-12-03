@@ -964,6 +964,42 @@ TEST(ctrl_c_is_ignored_while_installing) {
     CHECK(app.modal && app.modal->kind == Modal::Kind::Quit);
 }
 
+TEST(networkmanager_suggests_udevd_until_the_user_picks) {
+    App app = demo_app();
+    app.wireless = true;
+    app.connection_list.select(2);
+    CHECK(app.connection() == config::Network::NetworkManager);
+    app.enter(Screen::Devices);
+    CHECK(app.device_manager() == config::DeviceManager::Udevd);
+    press(app, Key::of(Key::Code::Up));
+    CHECK(app.device_manager() == config::DeviceManager::Mdevd);
+    app.connection_list.select(0);
+    app.enter(Screen::Devices);
+    CHECK(app.device_manager() == config::DeviceManager::Mdevd);
+}
+
+TEST(the_device_manager_lands_in_configuration_nix) {
+    config::Settings settings;
+    settings.host = "box";
+    settings.user = "me";
+    CHECK(util::contains(config::configuration(settings), "runix.deviceManager = \"mdevd\";"));
+    settings.network = config::Network::NetworkManager;
+    settings.device_manager = config::DeviceManager::Udevd;
+    std::string text = config::configuration(settings);
+    CHECK(util::contains(text, "runix.deviceManager = \"udevd\";"));
+    CHECK(util::contains(text, "runix.systemServices.networkManager.enable = true;"));
+    CHECK(!util::contains(text, "dhcpcd"));
+}
+
+TEST(wired_machines_are_not_offered_wifi) {
+    App app = demo_app();
+    app.wireless = false;
+    app.enter(Screen::Connection);
+    CHECK(app.connection() == config::Network::Dhcpcd);
+    press(app, Key::of(Key::Code::Up));
+    CHECK(app.connection() == config::Network::Dhcpcd);
+}
+
 TEST(the_review_needs_the_confirmation_word) {
     App app = demo_app();
     app.enter(Screen::Disk);

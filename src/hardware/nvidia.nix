@@ -147,6 +147,9 @@ in
     services.mdevd.rules = ''
       -$DEVPATH=/module/nvidia.* 0:0 660 @${deviceNodes}
     '';
+    services.udevd.extraRules = ''
+      ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia*", RUN+="${deviceNodes}"
+    '';
     # Loaded here too, before the nodes are made, whatever order activation
     # scripts from other modules run in.
     runix.activationScripts = [

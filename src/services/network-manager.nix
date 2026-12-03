@@ -25,6 +25,10 @@ in
         message = "runix.systemServices.networkManager requires runix.systemServices.dbus";
       }
       {
+        assertion = config.services.udevd.enable;
+        message = "NetworkManager needs udev: set runix.deviceManager = \"udevd\"";
+      }
+      {
         assertion = !config.runix.systemServices.dhcpcd.enable;
         message = "NetworkManager and dhcpcd cannot manage interfaces at the same time";
       }
@@ -35,6 +39,7 @@ in
       pkgs.networkmanager
       pkgs.wpa_supplicant
     ];
+    services.udevd.packages = [ pkgs.networkmanager ];
     runix.packages = [
       pkgs.networkmanager
       pkgs.wpa_supplicant
@@ -50,8 +55,7 @@ in
       command = "${pkgs.networkmanager}/bin/NetworkManager --no-daemon";
       after = [
         "dbus"
-        "mdevd-coldplug"
-      ];
+      ] ++ config.runix.build.deviceServices;
       check = "${pkgs.networkmanager}/bin/nmcli general status >/dev/null";
     };
   };

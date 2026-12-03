@@ -117,8 +117,8 @@ in
           message = "services.pipewire requires runix.systemServices.dbus for realtime policy and session clients";
         }
         {
-          assertion = config.services.mdevd.enable;
-          message = "services.pipewire requires services.mdevd for audio device discovery";
+          assertion = config.runix.build.deviceServices != [ ];
+          message = "services.pipewire requires a device manager (runix.deviceManager) for audio device discovery";
         }
       ];
       runix.groups.rtkit.gid = 133;

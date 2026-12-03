@@ -37,16 +37,18 @@ enum class Screen {
     Desktop,
     Server,
     Connection,
+    Devices,
     Review,
     Installing,
     Failed,
     Done,
 };
 
-inline constexpr std::array<Screen, 14> wizard{
+inline constexpr std::array<Screen, 15> wizard{
     Screen::Welcome,  Screen::Network,      Screen::Disk,       Screen::Bootloader, Screen::Kernel,
     Screen::Partitioning, Screen::Partitions, Screen::Filesystem, Screen::Account,
-    Screen::Timezone, Screen::Desktop,      Screen::Server,     Screen::Connection, Screen::Review,
+    Screen::Timezone, Screen::Desktop,      Screen::Server,     Screen::Connection, Screen::Devices,
+    Screen::Review,
 };
 
 const char* title(Screen screen);
@@ -157,13 +159,14 @@ struct Options {
         std::string filesystem;
         std::string desktop;
         std::string connection;
+        std::string device_manager;
         std::string extra_configuration;
     } defaults;
 };
 
 /// Reads the installer's settings file (JSON, see Options::Defaults); the
 /// keys are language, host, user, timezone, bootloader, kernel, filesystem,
-/// desktop, connection and extraConfiguration. Returns why it could not.
+/// desktop, connection, deviceManager and extraConfiguration. Returns why it could not.
 std::string read_defaults(const std::string& text, Options::Defaults& defaults);
 
 class App {
@@ -225,6 +228,10 @@ public:
     std::size_t server_focus = 0;
     std::optional<std::string> server_error;
     ListState connection_list;
+    ListState device_list;
+    /// Set once the user picks a device manager; until then it follows the
+    /// suggestion for the connection.
+    bool device_chosen = false;
     Input confirmation;
     config::BootMode boot_mode = config::BootMode::Efi;
     /// Graphics found on this machine; NVIDIA gets the proprietary driver.
@@ -270,6 +277,7 @@ public:
     config::BootLoader loader() const;
     config::Kernel kernel() const;
     config::Network connection() const;
+    config::DeviceManager device_manager() const;
     std::vector<std::pair<std::string, std::string>> summary() const;
     std::string graphics_summary() const;
     std::vector<std::pair<std::string, std::string>> hints() const;

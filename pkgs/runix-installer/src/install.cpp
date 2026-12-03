@@ -304,6 +304,7 @@ void install(const Plan& plan, Runner& runner) {
     settings.timezone = plan.timezone;
     settings.desktop = plan.desktop;
     settings.network = plan.network;
+    settings.device_manager = plan.device_manager;
     bool zfs = plan.root_fs == config::Filesystem::Zfs;
     if (!zfs) settings.root_uuid = capture_trimmed({"blkid", "-s", "UUID", "-o", "value", root});
     settings.root_fs = plan.root_fs;

@@ -53,7 +53,7 @@ in
         pkgs.gnused
         pkgs.util-linux
       ];
-      after = [ "mdevd-coldplug" ];
+      after = config.runix.build.deviceServices;
     };
   };
 }

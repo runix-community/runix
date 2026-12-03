@@ -225,7 +225,10 @@ std::string subtitle(const App& app) {
         case Screen::Timezone: return N_("Type to search, then pick yours.");
         case Screen::Desktop: return N_("Desktops take longer to install.");
         case Screen::Server: return N_("All optional; each one can be added to configuration.nix later.");
-        case Screen::Connection: return N_("Wi-Fi keeps the network you joined here.");
+        case Screen::Connection:
+            return app.wireless ? N_("Wi-Fi keeps the network you joined here. NetworkManager needs udevd.")
+                                : N_("NetworkManager needs udevd, suggested on the next screen.");
+        case Screen::Devices: return N_("What handles devices. The suggestion fits the connection you chose.");
         case Screen::Review: return N_("Last chance to go back. Nothing has changed yet.");
         case Screen::Installing: return N_("This takes a while. Keep the computer powered on.");
         case Screen::Failed: return N_("Nothing past the failed step was run.");
@@ -658,8 +661,24 @@ void draw_desktop(App& app, Rect area) {
 
 void draw_connection(App& app, Rect area) {
     std::vector<Line> items;
-    for (auto network : config::networks) items.push_back({plain(tr(config::name(network)))});
+    for (auto network : config::networks) {
+        if (network == config::Network::Wifi && !app.wireless)
+            items.push_back({span(tr(config::name(network)) + "  " + tr("no wireless card"), Color::Muted)});
+        else
+            items.push_back({plain(tr(config::name(network)))});
+    }
     choice_list(area, items, app.connection_list);
+}
+
+void draw_devices(App& app, Rect area) {
+    auto suggested = config::suggested_device_manager(app.connection());
+    std::vector<Line> items;
+    for (auto manager : config::device_managers) {
+        std::string detail = tr(config::description(manager));
+        if (manager == suggested) detail += "  " + tr("(suggested)");
+        items.push_back(entry(config::name(manager), detail, 8));
+    }
+    choice_list(area, items, app.device_list);
 }
 
 Line field(const std::string& label, const Input& input, bool focused) {
@@ -1068,6 +1087,7 @@ void draw(App& app) {
             case Screen::Desktop: draw_desktop(app, content); break;
             case Screen::Server: draw_server(app, content); break;
             case Screen::Connection: draw_connection(app, content); break;
+            case Screen::Devices: draw_devices(app, content); break;
             case Screen::Review: draw_review(app, content); break;
             case Screen::Installing: draw_installing(app, content); break;
             case Screen::Failed: draw_failed(app, content); break;

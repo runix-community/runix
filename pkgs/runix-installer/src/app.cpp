@@ -55,6 +55,7 @@ const char* title(Screen screen) {
         case Screen::Desktop: return N_("Desktop");
         case Screen::Server: return N_("Server");
         case Screen::Connection: return N_("Connection");
+        case Screen::Devices: return N_("Device manager");
         case Screen::Review: return N_("Review");
         case Screen::Installing: return N_("Install");
         case Screen::Failed: return N_("Install failed");
@@ -129,6 +130,7 @@ std::string read_defaults(const std::string& text, Options::Defaults& defaults) 
     take("filesystem", defaults.filesystem);
     take("desktop", defaults.desktop);
     take("connection", defaults.connection);
+    take("deviceManager", defaults.device_manager);
     take("extraConfiguration", defaults.extra_configuration);
     return "";
 }
@@ -147,6 +149,8 @@ void App::apply_defaults() {
     preselect(filesystem_list, config::filesystems, wanted.filesystem);
     preselect(desktop_list, config::desktops, wanted.desktop);
     preselect(connection_list, config::networks, wanted.connection);
+    preselect(device_list, config::device_managers, wanted.device_manager);
+    device_chosen = device_list.selected.has_value() && !wanted.device_manager.empty();
 }
 
 void App::cycle_language() {
@@ -202,8 +206,15 @@ config::Kernel App::kernel() const {
 }
 
 config::Network App::connection() const {
-    if (!wireless) return config::Network::Dhcpcd;
-    return config::networks[std::min(connection_list.selected.value_or(0), config::networks.size() - 1)];
+    auto chosen = config::networks[std::min(connection_list.selected.value_or(0), config::networks.size() - 1)];
+    // No wireless card: Wi-Fi is not offered, so wired is the default.
+    if (!wireless && chosen == config::Network::Wifi) return config::Network::Dhcpcd;
+    return chosen;
+}
+
+config::DeviceManager App::device_manager() const {
+    if (!device_chosen || !device_list.selected) return config::suggested_device_manager(connection());
+    return config::device_managers[std::min(*device_list.selected, config::device_managers.size() - 1)];
 }
 
 std::string App::graphics_summary() const {
@@ -245,6 +256,7 @@ std::vector<std::pair<std::string, std::string>> App::summary() const {
                                                          : tr("key only: ") + ssh_key.value.substr(0, ssh_key.value.find(' '))});
     }
     rows.push_back({N_("Connection"), tr(config::name(connection()))});
+    rows.push_back({N_("Device manager"), config::name(device_manager())});
     return rows;
 }
 
@@ -295,6 +307,16 @@ void App::enter(Screen next) {
         case Screen::Partitions:
             refresh_partitions();
             break;
+        case Screen::Connection:
+            if (!wireless && connection_list.selected.value_or(0) == 0) connection_list.select(1);
+            break;
+        case Screen::Devices:
+            if (!device_chosen) {
+                auto suggested = config::suggested_device_manager(connection());
+                for (std::size_t index = 0; index < config::device_managers.size(); ++index)
+                    if (config::device_managers[index] == suggested) device_list.select(index);
+            }
+            break;
         case Screen::Review:
             confirmation.value.clear();
             break;
@@ -304,7 +326,6 @@ void App::enter(Screen next) {
 }
 
 bool App::applicable(Screen candidate) const {
-    if (candidate == Screen::Connection) return wireless;
     if (candidate == Screen::Server) return desktop() == config::Desktop::Server;
     if (candidate == Screen::Partitions) return manual();
     return true;
@@ -514,6 +535,7 @@ void App::start_install() {
     plan.timezone = timezone();
     plan.desktop = desktop();
     plan.network = connection();
+    plan.device_manager = device_manager();
     plan.root_fs = filesystem();
     plan.boot_mode = boot_mode;
     plan.loader = loader();
@@ -734,7 +756,15 @@ void App::on_key(const Key& key) {
             break;
         case Screen::Connection:
             on_wizard_list_key(key, connection_list, config::networks.size());
+            // Wi-Fi needs a wireless card.
+            if (!wireless && connection_list.selected == 0u) connection_list.select(1);
             break;
+        case Screen::Devices: {
+            auto before = device_list.selected;
+            on_wizard_list_key(key, device_list, config::device_managers.size());
+            if (device_list.selected != before) device_chosen = true;
+            break;
+        }
         case Screen::Account:
             on_account_key(key);
             break;

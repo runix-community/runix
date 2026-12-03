@@ -32,7 +32,7 @@ in
     runix.packages = [ cfg.package ];
     runix.services.seatd = {
       command = "${cfg.package}/bin/seatd -g ${lib.escapeShellArg cfg.group}";
-      after = [ "mdevd-coldplug" ];
+      after = config.runix.build.deviceServices;
       check = "test -S /run/seatd.sock";
     };
   };

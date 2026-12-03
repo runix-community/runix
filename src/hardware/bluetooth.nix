@@ -47,8 +47,8 @@ in
         message = "hardware.bluetooth requires runix.systemServices.dbus";
       }
       {
-        assertion = config.services.mdevd.enable;
-        message = "hardware.bluetooth requires services.mdevd";
+        assertion = config.runix.build.deviceServices != [ ];
+        message = "hardware.bluetooth requires a device manager (runix.deviceManager)";
       }
     ];
     runix.kernel.modules = cfg.kernelModules;
@@ -67,8 +67,7 @@ in
       command = "${cfg.package}/libexec/bluetooth/bluetoothd --nodetach --configfile /etc/bluetooth/main.conf";
       after = [
         "dbus"
-        "mdevd-coldplug"
-      ];
+      ] ++ config.runix.build.deviceServices;
     };
   };
 }
