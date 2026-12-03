@@ -91,12 +91,6 @@ in
         description = "Additional udev rules.";
       };
     };
-
-    runix.build.deviceServices = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      internal = true;
-      description = "The services after which every device is known; empty without a device manager.";
-    };
   };
 
   config = lib.mkMerge [
@@ -107,6 +101,8 @@ in
           message = "services.udevd and services.mdevd cannot both run; pick one with runix.deviceManager";
         }
       ];
+      # The services after which every device is known; empty without a
+      # device manager.
       runix.build.deviceServices =
         lib.optional config.services.mdevd.enable "mdevd-coldplug"
         ++ lib.optional cfg.enable "udev-trigger";
