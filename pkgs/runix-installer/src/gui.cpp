@@ -264,6 +264,14 @@ void choices(vw::Ui& ui, Area area, const std::vector<Row>& rows, ListState& sta
              std::function<void(std::size_t)> pick = {}, float name_width = 200) {
     auto visible = static_cast<std::size_t>(std::max(1.0F, area.h / (row_height + 4)));
     keep_visible(state, rows.size(), visible);
+    // The wheel moves the selection, as the arrow keys do. Under the rows: vw
+    // gives a click to the topmost widget, but the wheel to the topmost one
+    // with a scroll handler, so this takes only the wheel.
+    vw::Widget wheel = ui.hit_area({.width = area.w, .height = area.h,
+                                    .input = {.on_scroll = [](const vw::ScrollEvent& event) {
+                                        press(Key::of(event.delta > 0 ? Key::Code::Down : Key::Code::Up));
+                                    }}});
+    ui.move(wheel, area.x, area.y);
     float y = area.y;
     for (std::size_t index = state.offset; index < rows.size() && index < state.offset + visible; ++index) {
         const Row& row = rows[index];
@@ -311,12 +319,6 @@ void choices(vw::Ui& ui, Area area, const std::vector<Row>& rows, ListState& sta
         }
         y += row_height + 4;
     }
-    // The wheel moves the selection, as the arrow keys do.
-    vw::Widget wheel = ui.hit_area({.width = area.w, .height = area.h,
-                                    .input = {.on_scroll = [](const vw::ScrollEvent& event) {
-                                        press(Key::of(event.delta > 0 ? Key::Code::Down : Key::Code::Up));
-                                    }}});
-    ui.move(wheel, area.x, area.y);
 }
 
 std::vector<Row> rows_of(auto values, auto name, auto detail) {
