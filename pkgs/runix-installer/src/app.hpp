@@ -3,6 +3,7 @@
 
 #include <array>
 #include <chrono>
+#include <cstdint>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -10,6 +11,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include <unistd.h>
 
 #include "config.hpp"
 #include "i18n.hpp"
@@ -110,6 +112,15 @@ public:
     void push(Message message) {
         std::lock_guard lock(mutex_);
         messages_.push_back(std::move(message));
+        if (notify_fd_ >= 0) {
+            std::uint64_t one = 1;
+            [[maybe_unused]] auto written = ::write(notify_fd_, &one, sizeof one);
+        }
+    }
+    /// Counted up on every push (an eventfd), so a UI sleeping on it wakes.
+    void notify(int fd) {
+        std::lock_guard lock(mutex_);
+        notify_fd_ = fd;
     }
     std::optional<Message> pop() {
         std::lock_guard lock(mutex_);
@@ -122,6 +133,7 @@ public:
 private:
     std::mutex mutex_;
     std::deque<Message> messages_;
+    int notify_fd_ = -1;
 };
 
 /// Work that needs the real terminal, so the main loop suspends the UI for it.
@@ -131,6 +143,9 @@ struct External {
     /// The disk for cfdisk, or the mounted root for the chroot.
     std::string path;
 };
+
+/// The command that does an External's work in a terminal.
+std::vector<std::string> external_command(const External& external);
 
 struct Modal {
     enum class Kind { Quit, WifiName, WifiPassword, Notice, UploadLog };

@@ -46,6 +46,10 @@
           runix = pkgs.callPackage ./pkgs/runix { };
           runix-install = pkgs.callPackage ./pkgs/runix-install { };
           runix-installer = pkgs.callPackage ./pkgs/runix-installer { inherit runix-install; };
+          runix-installer-gui = pkgs.callPackage ./pkgs/runix-installer {
+            inherit runix-install;
+            gui = true;
+          };
           runixisogen = pkgs.callPackage ./pkgs/runixisogen { };
           runix-boot-theme = pkgs.callPackage ./pkgs/runix-boot-theme { };
           bspwm = pkgs.bspwm;
@@ -180,6 +184,7 @@
             runix
             runix-install
             runix-installer
+            runix-installer-gui
             runixisogen
             runix-boot-theme
             sxhkd

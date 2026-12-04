@@ -40,6 +40,34 @@ std::string new_host_id() {
 
 }  // namespace
 
+namespace {
+
+/// Mounts the kernel filesystems in a private namespace, so they disappear
+/// with the shell, and points /run/current-system at the new generation.
+constexpr const char* chroot_script = R"(set -e
+root=$1
+for directory in dev proc sys run; do mkdir -p "$root/$directory"; done
+mount --rbind /dev "$root/dev"
+mount -t proc proc "$root/proc"
+mount --rbind /sys "$root/sys"
+mount -t tmpfs -o mode=0755 tmpfs "$root/run"
+ln -s /nix/var/nix/profiles/system "$root/run/current-system"
+printf '\nYou are in the installed Runix system. Type exit to return to the installer.\n\n'
+exec chroot "$root" /nix/var/nix/profiles/system/sw/bin/bash --login
+)";
+
+}  // namespace
+
+std::vector<std::string> external_command(const External& external) {
+    switch (external.kind) {
+        case External::Kind::EditPartitions: return {"cfdisk", external.path};
+        case External::Kind::Chroot:
+            return {"unshare", "--mount", "--propagation", "private", "bash", "-c", chroot_script, "runix-chroot",
+                    external.path};
+    }
+    return {};
+}
+
 const char* title(Screen screen) {
     switch (screen) {
         case Screen::Welcome: return N_("Welcome");

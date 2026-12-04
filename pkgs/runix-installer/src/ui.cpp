@@ -11,26 +11,14 @@
 #include "install.hpp"
 #include "report.hpp"
 #include "util.hpp"
+#include "view.hpp"
 
 namespace ui {
 
 namespace {
 
 // Named colors, so the console palette set in main.cpp decides the shades.
-enum class Color {
-    Accent,
-    Light,
-    Muted,
-    Warn,
-    Error,
-    Blue,
-    Magenta,
-    Cyan,
-    LightMagenta,
-    LightYellow,
-    LightCyan,
-    Black,
-};
+using Color = view::Tint;
 constexpr int color_count = 12;
 constexpr int background_pairs = 20;
 
@@ -209,47 +197,14 @@ Line compact_header() {
     return {span("runix", Color::Accent, true), span("  " + tr("installer"), Color::Muted)};
 }
 
-std::string subtitle(const App& app) {
-    switch (app.screen) {
-        case Screen::Network: return N_("Runix downloads its packages while installing.");
-        case Screen::Disk: return N_("Choose the disk to install Runix on.");
-        case Screen::Bootloader:
-            return app.boot_mode == config::BootMode::Efi
-                       ? N_("This machine boots with UEFI. Both loaders list every Runix generation.")
-                       : N_("This machine boots with legacy BIOS. Both loaders list every Runix generation.");
-        case Screen::Kernel: return N_("CachyOS kernels come from a separate binary cache, added for you.");
-        case Screen::Partitioning: return N_("Let the installer partition the disk, or pick partitions yourself.");
-        case Screen::Partitions: return N_("Mark a boot and a root partition. Others are left alone.");
-        case Screen::Filesystem: return N_("Choose a filesystem for the root partition.");
-        case Screen::Account: return N_("Name this computer and create your administrator account.");
-        case Screen::Timezone: return N_("Type to search, then pick yours.");
-        case Screen::Desktop: return N_("Desktops take longer to install.");
-        case Screen::Server: return N_("All optional; each one can be added to configuration.nix later.");
-        case Screen::Connection:
-            return app.wireless ? N_("Wi-Fi keeps the network you joined here. NetworkManager needs udevd.")
-                                : N_("NetworkManager needs udevd, suggested on the next screen.");
-        case Screen::Devices: return N_("What handles devices. The suggestion fits the connection you chose.");
-        case Screen::Review: return N_("Last chance to go back. Nothing has changed yet.");
-        case Screen::Installing: return N_("This takes a while. Keep the computer powered on.");
-        case Screen::Failed: return N_("Nothing past the failed step was run.");
-        case Screen::Done: return N_("Remove the installation medium, then reboot.");
-        case Screen::Welcome: return "";
-    }
-    return "";
-}
-
 Line progress_dots(const App& app) {
-    std::vector<Screen> steps;
-    for (Screen step : wizard) {
-        if (app.applicable(step)) steps.push_back(step);
-    }
-    auto found = std::find(steps.begin(), steps.end(), app.screen);
+    auto [steps, current] = view::steps(app);
+    bool found = current < steps.size();
     Line line;
     for (std::size_t index = 0; index < steps.size(); ++index) {
-        if (found == steps.end()) {
+        if (!found) {
             line.push_back(span("■", Color::Accent));
         } else {
-            auto current = static_cast<std::size_t>(found - steps.begin());
             if (index == current) {
                 line.push_back(span("■", Color::Light, true));
             } else if (index > current) {
@@ -260,8 +215,8 @@ Line progress_dots(const App& app) {
         }
         line.push_back(plain(" "));
     }
-    if (found != steps.end()) {
-        line.push_back(span(" " + std::to_string(found - steps.begin() + 1) + "/" + std::to_string(steps.size()),
+    if (found) {
+        line.push_back(span(" " + std::to_string(current + 1) + "/" + std::to_string(steps.size()),
                             Color::Muted));
     }
     return line;
@@ -287,7 +242,7 @@ Rect draw_frame(const App& app, Rect body) {
     draw_lines(steps, {progress_dots(app)});
     Color heading_color = app.screen == Screen::Failed ? Color::Error : Color::Light;
     draw_lines(heading, {{span(tr(title(app.screen)), heading_color, true)}});
-    draw_lines(sub, {muted(tr(subtitle(app)))});
+    draw_lines(sub, {muted(tr(view::subtitle(app)))});
     return area;
 }
 
@@ -412,20 +367,7 @@ void draw_disks(App& app, Rect area) {
     choice_list(area, items, app.disk_list);
 }
 
-struct Segment {
-    std::string label;
-    /// What the bar itself shows: a role, a partition name, or "free".
-    std::string short_label;
-    std::string detail;
-    std::uint64_t size = 0;
-    Color color = Color::Muted;
-    bool free = false;
-};
-
-/// Partitions without a role cycle through these; red is kept for errors.
-constexpr std::array<Color, 6> other_colors{
-    Color::Magenta, Color::Warn, Color::Cyan, Color::LightMagenta, Color::LightYellow, Color::LightCyan,
-};
+using view::Segment;
 constexpr int bar_height = 3;
 
 /// The label written inside a segment, or nothing when it does not fit.
@@ -437,15 +379,9 @@ std::string bar_label(const Segment& segment, std::uint64_t total, std::size_t c
     return "";
 }
 
-std::uint64_t total_size(const std::vector<Segment>& segments) {
-    std::uint64_t total = 0;
-    for (const auto& segment : segments) total += segment.size;
-    return total;
-}
-
 /// One bar for the whole disk, every segment labelled inside when it fits.
 std::vector<Line> bar_lines(const std::vector<Segment>& segments, int width) {
-    std::uint64_t total = total_size(segments);
+    std::uint64_t total = view::total_size(segments);
     std::vector<std::uint64_t> sizes;
     for (const auto& segment : segments) sizes.push_back(segment.size);
     auto cells = segment_cells(sizes, static_cast<std::size_t>(std::max(width, 0)));
@@ -461,7 +397,7 @@ std::vector<Line> bar_lines(const std::vector<Segment>& segments, int width) {
             if (segment.free) {
                 line.push_back(span(util::repeat("░", left) + label + util::repeat("░", right), Color::Muted));
             } else {
-                line.push_back({std::string(left, ' ') + label + std::string(right, ' '), bg(segment.color)});
+                line.push_back({std::string(left, ' ') + label + std::string(right, ' '), bg(segment.tint)});
             }
         }
         lines.push_back(line);
@@ -470,11 +406,11 @@ std::vector<Line> bar_lines(const std::vector<Segment>& segments, int width) {
 }
 
 std::vector<Line> legend_lines(const std::vector<Segment>& segments) {
-    std::uint64_t total = total_size(segments);
+    std::uint64_t total = view::total_size(segments);
     std::vector<Line> lines;
     for (const auto& segment : segments) {
         lines.push_back({
-            span(segment.free ? "░░" : "██", segment.color),
+            span(segment.free ? "░░" : "██", segment.tint),
             span(" " + util::pad_right(segment.label, 16), Color::Light),
             plain(util::pad_left(util::format_size(segment.size), 10)),
             span(util::pad_left(util::percent(segment.size, total), 8) + "  ", Color::Light, true),
@@ -494,73 +430,6 @@ void disk_map(Rect area, const std::vector<Segment>& segments, bool legend) {
     draw_lines(area, lines);
 }
 
-/// The disk after an automatic install.
-std::vector<Segment> automatic_segments(std::uint64_t disk_size) {
-    std::uint64_t boot = std::min(install::boot_size, disk_size);
-    return {
-        {"boot", tr("boot"), tr("FAT32, kernels and the boot loader"), boot, Color::Blue, false},
-        {"root", tr("root"), tr("the system, your files and the Nix store"), disk_size - boot, Color::Accent, false},
-    };
-}
-
-const char* role(const App& app, const system_probe::Partition& partition, Color& color) {
-    if (app.boot_partition == partition.path) {
-        color = Color::Blue;
-        return "boot";
-    }
-    if (app.root_partition == partition.path) {
-        color = Color::Accent;
-        return "root";
-    }
-    return nullptr;
-}
-
-std::string describe(const system_probe::Partition& partition) {
-    std::string fstype = partition.fstype.value_or("empty");
-    return partition.kind ? fstype + ", " + *partition.kind : fstype;
-}
-
-std::string base_name(const std::string& path) {
-    auto slash = path.rfind('/');
-    return slash == std::string::npos ? path : path.substr(slash + 1);
-}
-
-/// The disk as it is now, colored by the roles chosen so far.
-std::vector<Segment> manual_segments(const App& app, std::uint64_t disk_size) {
-    std::vector<Segment> segments;
-    std::size_t next_color = 0;
-    std::uint64_t used = 0;
-    for (const auto& partition : app.partitions) {
-        used += partition.size;
-        std::string name = base_name(partition.path);
-        Color color = Color::Magenta;
-        Segment segment;
-        if (const char* chosen = role(app, partition, color)) {
-            segment.label = name + " " + chosen;
-            segment.short_label = chosen;
-        } else {
-            color = other_colors[next_color++ % other_colors.size()];
-            segment.label = name;
-            segment.short_label = name;
-        }
-        segment.detail = describe(partition);
-        segment.size = partition.size;
-        segment.color = color;
-        segments.push_back(segment);
-    }
-    std::uint64_t free = disk_size > used ? disk_size - used : 0;
-    // GPT and alignment always leave a few MiB, which is not worth showing.
-    if (free > 16ull * 1024 * 1024) {
-        segments.push_back({"unallocated", tr("free"), tr("create partitions here with cfdisk"), free, Color::Muted, true});
-    }
-    return segments;
-}
-
-std::uint64_t disk_size(const App& app) {
-    const auto* disk = app.disk();
-    return disk ? disk->size : 0;
-}
-
 void draw_partitioning(App& app, Rect area) {
     Rect list = take_rows(area, 2);
     take_rows(area, 1);
@@ -568,11 +437,11 @@ void draw_partitioning(App& app, Rect area) {
                 {entry(tr("Automatic"), tr("erase the whole disk and partition it for you"), 12),
                  entry(tr("Manual"), tr("use existing partitions, or make them in cfdisk"), 12)},
                 app.partitioning_list);
-    disk_map(area, app.manual() ? manual_segments(app, disk_size(app)) : automatic_segments(disk_size(app)), true);
+    disk_map(area, app.manual() ? view::manual_segments(app, view::disk_size(app)) : view::automatic_segments(view::disk_size(app)), true);
 }
 
 void draw_partitions(App& app, Rect area) {
-    auto segments = manual_segments(app, disk_size(app));
+    auto segments = view::manual_segments(app, view::disk_size(app));
     Rect map = take_rows(area, bar_height);
     take_rows(area, 1);
     Rect status{area.x, area.y + std::max(0, area.h - 2), area.w, std::min(2, area.h)};
@@ -586,30 +455,16 @@ void draw_partitions(App& app, Rect area) {
         std::vector<Line> items;
         for (const auto& partition : app.partitions) {
             Line line{plain(util::pad_right(partition.path, 16) + util::pad_left(util::format_size(partition.size), 10) + "  "),
-                      span(util::fit(describe(partition), 28), Color::Muted)};
-            Color color = Color::Muted;
-            if (const char* chosen = role(app, partition, color)) {
-                std::string tag = std::string(chosen) == "boot"
-                                      ? tr(app.format_boot ? N_("boot, format") : N_("boot, keep"))
-                                      : tr("root, format");
-                line.push_back(span(tag, color, true));
-            } else if (partition.mounted) {
-                line.push_back(span(tr("mounted"), Color::Warn));
-            }
+                      span(util::fit(view::describe(partition), 28), Color::Muted)};
+            auto tag = view::partition_tag(app, partition);
+            if (!tag.text.empty()) line.push_back(span(tag.text, tag.tint, tag.bold));
             items.push_back(line);
         }
         choice_list(area, items, app.partition_list);
     }
 
-    const auto* root = app.partition(app.root_partition);
-    if (app.partition_error) {
-        draw_lines(status, wrapped(*app.partition_error, fg(Color::Error), status.w));
-    } else if (root && root->fstype) {
-        draw_lines(status, wrapped(i18n::format("{} holds {} data. It will be erased.", {root->path, *root->fstype}),
-                                   fg(Color::Warn, true), status.w));
-    } else {
-        draw_lines(status, {muted(tr("Only the boot and root partitions are touched."))});
-    }
+    auto note = view::partitions_status(app);
+    draw_lines(status, wrapped(note.text, fg(note.tint, note.bold), status.w));
 }
 
 void draw_bootloader(App& app, Rect area) {
@@ -745,15 +600,7 @@ void draw_review(App& app, Rect area) {
         lines.push_back({span("  " + util::pad_right(tr(label), 14), Color::Muted), span(value, Color::Light)});
     }
     lines.push_back({});
-    auto layout = app.layout();
-    std::string warning;
-    if (layout.kind == install::DiskLayout::Kind::Automatic) {
-        warning = tr("All data on this disk will be destroyed.");
-    } else if (layout.format_boot) {
-        warning = i18n::format("All data on {} and {} will be destroyed.", {layout.boot, layout.root});
-    } else {
-        warning = i18n::format("All data on {} will be destroyed.", {layout.root});
-    }
+    std::string warning = view::erase_warning(app);
     lines.push_back({span("  " + warning, Color::Error, true)});
     lines.push_back({});
     lines.push_back(field(i18n::format("Type {}", {confirmation_word}), app.confirmation, true));
@@ -764,32 +611,17 @@ void draw_review(App& app, Rect area) {
     draw_lines(area, lines);
 }
 
-std::string format_elapsed(const App& app) {
-    App::Clock::duration elapsed{};
-    if (app.finished) {
-        elapsed = *app.finished;
-    } else if (app.started) {
-        elapsed = App::Clock::now() - *app.started;
-    }
-    auto seconds = std::chrono::duration_cast<std::chrono::seconds>(elapsed).count();
-    char buffer[32];
-    std::snprintf(buffer, sizeof buffer, "%02lld:%02lld", static_cast<long long>(seconds / 60),
-                  static_cast<long long>(seconds % 60));
-    return buffer;
-}
-
 std::vector<Line> phase_lines(const App& app) {
     std::vector<Line> lines;
     for (std::size_t index = 0; index < install::phases.size(); ++index) {
         std::string name = tr(install::phases[index]);
-        if (index < app.phase || app.phase_done) {
-            lines.push_back({span("■ " + name, Color::Accent)});
-        } else if (index == app.phase && app.error) {
-            lines.push_back({span("x " + name, Color::Error, true)});
-        } else if (index == app.phase) {
-            lines.push_back({span(std::string(1, spinner(app)) + " " + name, Color::Light, true)});
-        } else {
-            lines.push_back({span("· " + name, Color::Muted)});
+        switch (view::phase(app, index)) {
+            case view::Phase::Done: lines.push_back({span("■ " + name, Color::Accent)}); break;
+            case view::Phase::Failed: lines.push_back({span("x " + name, Color::Error, true)}); break;
+            case view::Phase::Current:
+                lines.push_back({span(std::string(1, spinner(app)) + " " + name, Color::Light, true)});
+                break;
+            case view::Phase::Pending: lines.push_back({span("· " + name, Color::Muted)}); break;
         }
     }
     return lines;
@@ -798,7 +630,7 @@ std::vector<Line> phase_lines(const App& app) {
 Line progress_bar(const App& app, int width) {
     double fraction = app.overall_progress();
     char label[48];
-    std::snprintf(label, sizeof label, " %3d%%  %s", static_cast<int>(fraction * 100), format_elapsed(app).c_str());
+    std::snprintf(label, sizeof label, " %3d%%  %s", static_cast<int>(fraction * 100), view::elapsed(app).c_str());
     std::size_t cells = static_cast<std::size_t>(std::max(0, width - static_cast<int>(util::width(label))));
     auto filled = static_cast<std::size_t>(static_cast<double>(cells) * fraction);
     return {span(util::repeat("█", filled), Color::Accent), span(util::repeat("░", cells - filled), Color::Muted),
@@ -951,7 +783,7 @@ void draw_failed(App& app, Rect area) {
 
 void draw_done(App& app, Rect area) {
     draw_lines(take_rows(area, 2), {{span(tr("Runix is installed."), Color::Accent, true)},
-                                    muted(i18n::format("Finished in {}.", {format_elapsed(app)}))});
+                                    muted(i18n::format("Finished in {}.", {view::elapsed(app)}))});
     take_rows(area, 1);
     std::vector<Line> items;
     for (const char* action : done_actions) items.push_back({plain(tr(action))});

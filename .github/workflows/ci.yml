@@ -71,7 +71,7 @@ jobs:
         group: [wayland, profiles, x11, fetch]
         include:
           - group: wayland
-            packages: "hyprland labwc niri zwwm shojiwm driftwm vw vw-static"
+            packages: "hyprland labwc niri zwwm shojiwm driftwm vw vw-static runix-installer-gui"
           - group: profiles
             packages: >-
               profile-console profile-hyprland profile-labwc profile-niri

@@ -39,12 +39,18 @@ let
     "xhci_pci"
   ];
 
-  installer = pkgs.callPackage ../pkgs/runix-installer {
-    runix-install = pkgs.callPackage ../pkgs/runix-install { };
-    flakeUrl = iso.installerFlake;
-    logPasteUrl = iso.logPasteUrl;
-    inherit (iso.installer) translations language settings;
-  };
+  installerWith =
+    gui:
+    pkgs.callPackage ../pkgs/runix-installer {
+      runix-install = pkgs.callPackage ../pkgs/runix-install { };
+      flakeUrl = iso.installerFlake;
+      logPasteUrl = iso.logPasteUrl;
+      inherit gui;
+      inherit (iso.installer) translations language settings;
+    };
+  installer = installerWith false;
+  # The same installer in a window, for the desktop image.
+  installerGui = installerWith true;
 
   session = pkgs.writeShellScript "runix-live-session" ''
     . /etc/profile
@@ -481,6 +487,9 @@ in
     ];
     runix.packages = [
       installer
+    ]
+    ++ lib.optional iso.desktop installerGui
+    ++ [
       pkgs.curl
       pkgs.gptfdisk
       pkgs.pciutils

@@ -39,20 +39,6 @@ constexpr const char* usage =
     "  RUNIX_INSTALLER_SETTINGS      A JSON file of preselected choices\n"
     "  RUNIX_INSTALLER_LANGUAGE      The starting language, like --language\n";
 
-/// Mounts the kernel filesystems in a private namespace, so they disappear
-/// with the shell, and points /run/current-system at the new generation.
-constexpr const char* chroot_script = R"(set -e
-root=$1
-for directory in dev proc sys run; do mkdir -p "$root/$directory"; done
-mount --rbind /dev "$root/dev"
-mount -t proc proc "$root/proc"
-mount --rbind /sys "$root/sys"
-mount -t tmpfs -o mode=0755 tmpfs "$root/run"
-ln -s /nix/var/nix/profiles/system "$root/run/current-system"
-printf '\nYou are in the installed Runix system. Type exit to return to the installer.\n\n'
-exec chroot "$root" /nix/var/nix/profiles/system/sw/bin/bash --login
-)";
-
 /// The Linux console's 16 colors, redefined around the Runix green. Other
 /// terminals keep their own theme, since the UI only uses named colors.
 constexpr const char* console_palette[16] = {
@@ -137,21 +123,11 @@ Key read_key() {
 /// Runs cfdisk or the chroot on the real terminal while the UI is suspended.
 std::string run_external(const External& external) {
     std::string error;
-    switch (external.kind) {
-        case External::Kind::EditPartitions:
-            if (!process::interactive({"cfdisk", external.path}, error)) return "Could not open cfdisk: " + error;
-            return "";
-        case External::Kind::Chroot:
-            // The shell's exit status is the user's last command, so only a
-            // failure to start counts as an error.
-            if (!process::interactive({"unshare", "--mount", "--propagation", "private", "bash", "-c",
-                                       chroot_script, "runix-chroot", external.path},
-                                      error)) {
-                return "Could not open the chroot: " + error;
-            }
-            return "";
-    }
-    return "";
+    // The chroot shell's exit status is the user's last command, so only a
+    // failure to start counts as an error.
+    if (process::interactive(external_command(external), error)) return "";
+    return external.kind == External::Kind::EditPartitions ? "Could not open cfdisk: " + error
+                                                           : "Could not open the chroot: " + error;
 }
 
 /// The console changes size under the installer when a GPU driver loads late
