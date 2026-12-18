@@ -72,11 +72,11 @@
         "zwwm": "zwwm_2"
       },
       "locked": {
-        "lastModified": 1797632301,
-        "narHash": "sha256-EiKEFX4ClMZHheLjup/1hfdN6JOuD1Y9QmxOpHzGi10=",
+        "lastModified": 1797632918,
+        "narHash": "sha256-dvEj1qeh+OYpIaOWrmmUckNiCwlBSRoDVbaTECl2gUs=",
         "owner": "runix-community",
         "repo": "runixpkgs",
-        "rev": "3321ade25b9064113d2b70f64d3e98d790c4cef9",
+        "rev": "7841001646a96a2f1d7f809822db756590bff038",
         "type": "github"
       },
       "original": {
