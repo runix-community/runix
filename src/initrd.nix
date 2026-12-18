@@ -358,6 +358,8 @@ let
   baseInitrd = pkgs.makeInitrdNG {
     name = "runix-initrd";
     compressor = "zstd";
+    # Given, or callPackage fills it with the symlinks package of that name.
+    symlinks = { };
     contents = [
       {
         source = "${modulesClosure}/lib";
