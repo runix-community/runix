@@ -37,6 +37,7 @@ let
     RUNIX_SUBSTITUTERS = lib.concatStringsSep " " otherSubstituters;
     RUNIX_MIN_SPEED = toString mirrors.minimumSpeed;
     RUNIX_INTERVAL = toString mirrors.interval;
+    RUNIX_BLOCKED_COUNTRIES = lib.concatStringsSep " " mirrors.blockedCountries;
     # Store paths sure to be on cache.nixos.org, to measure real downloads.
     RUNIX_SAMPLES = "${pkgs.nix} ${pkgs.coreutils} ${pkgs.glibc}";
   }
@@ -76,6 +77,23 @@ in
       type = lib.types.ints.positive;
       default = 262144;
       description = "Download speed from cache.nixos.org, in bytes per second, below which mirrors are tried.";
+    };
+    blockedCountries = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "RU"
+        "BY"
+        "IR"
+        "CN"
+        "TM"
+      ];
+      description = ''
+        Countries, as ISO 3166 codes, where cache.nixos.org is censored. Only
+        there does a slow cache.nixos.org bring in mirrors; elsewhere a slow
+        network stays on it. An unreachable cache.nixos.org, or a country that
+        cannot be found out, still tries mirrors. The country is read from
+        Cloudflare's trace page during the test.
+      '';
     };
     interval = lib.mkOption {
       type = lib.types.ints.positive;

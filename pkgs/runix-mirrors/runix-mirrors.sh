@@ -8,6 +8,12 @@
 # so Nix still checks every download against cache.nixos.org's key; a mirror
 # cannot change what you install.
 #
+# Mirrors are only for countries in RUNIX_BLOCKED_COUNTRIES, where
+# cache.nixos.org is censored. Elsewhere a slow download is the network's own
+# fault, and a mirror would not help, so cache.nixos.org stays. The country
+# comes from Cloudflare's trace page; when that cannot be read, the speed test
+# alone decides.
+#
 # A proxy comes from RUNIX_PROXY or the runix.proxy=URL kernel parameter.
 
 upstream=${RUNIX_UPSTREAM:-https://cache.nixos.org}
@@ -16,6 +22,7 @@ out=${RUNIX_MIRRORS_FILE:-/run/nix/mirrors.conf}
 list_file=${out%.conf}.list
 min_speed=${RUNIX_MIN_SPEED:-262144}
 interval=${RUNIX_INTERVAL:-21600}
+blocked_countries=${RUNIX_BLOCKED_COUNTRIES-RU BY IR CN TM}
 
 usage() {
   cat <<EOF
@@ -76,9 +83,12 @@ speed() {
     if [ "$status" -ne 0 ]; then return; fi
     url=$(printf '%s\n' "$narinfo" | sed -n 's/^URL: //p')
     [ -n "$url" ] || continue
+    # Time the transfer alone: DNS, TCP and TLS setup are slow on a network
+    # that just came up, and say nothing about the cache.
     curl -fsL -o /dev/null --connect-timeout 5 --max-time 10 --range 0-2097151 \
-      -w '%{size_download} %{time_total}\n' "$cache/$url" 2>/dev/null |
-      awk '{ if ($2 > 0) printf "%d\n", $1 / $2; else print 0 }'
+      -w '%{size_download} %{time_total} %{time_pretransfer}\n' "$cache/$url" 2>/dev/null |
+      awk '{ t = $2 - $3; if ($1 > 0 && t <= 0.05) t = 0.05
+             if (t > 0) printf "%d\n", $1 / t; else print 0 }'
     return
   done
   # None of the sample paths is in this cache; at least see that it answers.
@@ -87,18 +97,52 @@ speed() {
   fi
 }
 
+# The best of a few tries at cache.nixos.org, so one stall right after the
+# network comes up does not send Nix to a mirror.
+upstream_speed() {
+  local try s best=""
+  for try in 1 2 3; do
+    s=$(speed "$upstream")
+    if [ -n "$s" ] && { [ -z "$best" ] || [ "$s" -gt "$best" ]; }; then best=$s; fi
+    if [ -n "$best" ] && [ "$best" -ge "$min_speed" ]; then break; fi
+    [ "$try" -lt 3 ] && sleep 2
+  done
+  echo "$best"
+}
+
+# The two-letter country of this connection's public address, or nothing.
+country() {
+  curl -fsS --connect-timeout 3 --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null |
+    sed -n 's/^loc=\([A-Z][A-Z]\)$/\1/p'
+}
+
+censored() {
+  local c
+  for c in $blocked_countries; do
+    [ "$c" = "$1" ] && return 0
+  done
+  return 1
+}
+
 write() {
   mkdir -p "$(dirname "$out")"
   printf '%s' "$1" >"$out.tmp" && mv -f "$out.tmp" "$out"
 }
 
 probe() {
-  local base ranked mirror s list priority=10
-  base=$(speed "$upstream")
+  local base ranked mirror s list where priority=10
+  base=$(upstream_speed)
   rm -f "$list_file"
   if [ -n "$base" ] && [ "$base" -ge "$min_speed" ]; then
     echo "cache.nixos.org: $(human "$base"), no mirror needed"
     write "# cache.nixos.org works ($(human "$base")); written by runix-mirrors.
+"
+    return 0
+  fi
+  where=$(country)
+  if [ -n "$base" ] && [ -n "$where" ] && ! censored "$where"; then
+    echo "cache.nixos.org: $(human "$base"), slow but not blocked in $where; no mirror needed"
+    write "# cache.nixos.org is slow ($(human "$base")) but not censored in $where; written by runix-mirrors.
 "
     return 0
   fi
