@@ -8,11 +8,11 @@
         "vw": "vw"
       },
       "locked": {
-        "lastModified": 1797619639,
-        "narHash": "sha256-xWduT5sfxxLc6nG3HdXggrS9W1PP/0jIWRIcLjlUPVM=",
+        "lastModified": 1797632766,
+        "narHash": "sha256-fHiE6bvrSWAWrN18EBTKSA4oYBMUbDNc2e94eoAnlhQ=",
         "owner": "binarylinuxx",
         "repo": "dots",
-        "rev": "6861d38b658831d92a107bd6a521d43a0fc617c4",
+        "rev": "2e39ce081a7e7aea6a3925709c25264ec7c793cf",
         "type": "github"
       },
       "original": {
