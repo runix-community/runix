@@ -8,11 +8,13 @@
 # so Nix still checks every download against cache.nixos.org's key; a mirror
 # cannot change what you install.
 #
-# Mirrors are only for countries in RUNIX_BLOCKED_COUNTRIES, where
-# cache.nixos.org is censored. Elsewhere a slow download is the network's own
-# fault, and a mirror would not help, so cache.nixos.org stays. The country
-# comes from Cloudflare's trace page; when that cannot be read, the speed test
-# alone decides.
+# The region comes first: the country of this connection's public address,
+# looked up from the address by Cloudflare's trace page, ipinfo.io or
+# country.is, whichever answers. Mirrors are only for countries in
+# RUNIX_BLOCKED_COUNTRIES, where cache.nixos.org is censored. Elsewhere a slow
+# or failing download is the network's own fault, and a mirror would not help,
+# so cache.nixos.org stays. Only when no lookup answers does the speed test
+# alone decide.
 #
 # A proxy comes from RUNIX_PROXY or the runix.proxy=URL kernel parameter.
 
@@ -112,8 +114,16 @@ upstream_speed() {
 
 # The two-letter country of this connection's public address, or nothing.
 country() {
-  curl -fsS --connect-timeout 3 --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null |
-    sed -n 's/^loc=\([A-Z][A-Z]\)$/\1/p'
+  local c
+  c=$(curl -fsS --connect-timeout 3 --max-time 5 https://www.cloudflare.com/cdn-cgi/trace 2>/dev/null |
+    sed -n 's/^loc=\([A-Z][A-Z]\)$/\1/p')
+  [ -n "$c" ] || c=$(curl -fsS --connect-timeout 3 --max-time 5 https://ipinfo.io/country 2>/dev/null |
+    sed -n 's/^\([A-Z][A-Z]\)$/\1/p')
+  [ -n "$c" ] || c=$(curl -fsS --connect-timeout 3 --max-time 5 https://api.country.is/ 2>/dev/null |
+    sed -n 's/.*"country" *: *"\([A-Z][A-Z]\)".*/\1/p')
+  # XX and T1 stand for unknown and Tor.
+  case $c in XX | T1) c="" ;; esac
+  echo "$c"
 }
 
 censored() {
@@ -131,18 +141,26 @@ write() {
 
 probe() {
   local base ranked mirror s list where priority=10
-  base=$(upstream_speed)
   rm -f "$list_file"
-  if [ -n "$base" ] && [ "$base" -ge "$min_speed" ]; then
-    echo "cache.nixos.org: $(human "$base"), no mirror needed"
-    write "# cache.nixos.org works ($(human "$base")); written by runix-mirrors.
+  where=$(country)
+  base=$(upstream_speed)
+  if [ -n "$where" ] && ! censored "$where"; then
+    if [ -z "$base" ]; then
+      # Not censored here, so the network is not up yet or down; mirrors
+      # would not help. Fail, so the caller tries again later.
+      echo "cache.nixos.org: unreachable, but $where does not block it; no mirror"
+      write "# $where does not censor cache.nixos.org; written by runix-mirrors.
+"
+      return 1
+    fi
+    echo "cache.nixos.org: $(human "$base") in $where, which does not block it; no mirror needed"
+    write "# $where does not censor cache.nixos.org ($(human "$base")); written by runix-mirrors.
 "
     return 0
   fi
-  where=$(country)
-  if [ -n "$base" ] && [ -n "$where" ] && ! censored "$where"; then
-    echo "cache.nixos.org: $(human "$base"), slow but not blocked in $where; no mirror needed"
-    write "# cache.nixos.org is slow ($(human "$base")) but not censored in $where; written by runix-mirrors.
+  if [ -n "$base" ] && [ "$base" -ge "$min_speed" ]; then
+    echo "cache.nixos.org: $(human "$base")${where:+ in $where}, no mirror needed"
+    write "# cache.nixos.org works ($(human "$base")); written by runix-mirrors.
 "
     return 0
   fi

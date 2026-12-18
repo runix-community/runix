@@ -88,11 +88,12 @@ in
         "TM"
       ];
       description = ''
-        Countries, as ISO 3166 codes, where cache.nixos.org is censored. Only
-        there does a slow cache.nixos.org bring in mirrors; elsewhere a slow
-        network stays on it. An unreachable cache.nixos.org, or a country that
-        cannot be found out, still tries mirrors. The country is read from
-        Cloudflare's trace page during the test.
+        Countries, as ISO 3166 codes, where cache.nixos.org is censored. The
+        test first looks up the country of the public IP address (Cloudflare's
+        trace page, then ipinfo.io, then country.is). Outside these countries
+        mirrors are never used, however slow cache.nixos.org is. Inside them,
+        or when no lookup answers, mirrors are used when cache.nixos.org is
+        unreachable or slower than minimumSpeed.
       '';
     };
     interval = lib.mkOption {
